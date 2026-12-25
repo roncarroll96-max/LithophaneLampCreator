@@ -453,7 +453,7 @@ export function trimPart(settings, part, geo = lanternGeometry(settings)) {
   };
 }
 
-/** Labels and print counts for the Export tab. */
+/** Labels and print counts for the Export step. */
 export function trimPartList(settings, geo = lanternGeometry(settings)) {
   if (geo.theme !== 'christmas') return [];
   const pieces = trimPieces(settings, geo);

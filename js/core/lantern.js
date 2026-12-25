@@ -41,7 +41,6 @@ export const LANTERN_SIDE_COUNTS = [3, 4, 5, 6];
 export function lanternSideNames(n = 4) {
   return n === 4 ? ['Front', 'Right', 'Back', 'Left'] : Array.from({ length: n }, (_, k) => (k === 0 ? 'Front' : `Side ${k + 1}`));
 }
-export const LANTERN_SIDES = lanternSideNames(4);
 
 const GROOVE = 5;      // mm the panels sit down in the base and up in the top
 const LIP = 3;         // pillar wall in front of a panel
@@ -544,19 +543,6 @@ function christmasRoofSdf(geo) {
   const cavity = (x, y, z) => { const r = pd(x, y); return Math.max(r - inner, z - (t.hcb + inner - r), z - t.zCap, -1 - z); };
   const socket = (x, y, z) => Math.max(Math.abs(x) - t.socketW / 2, Math.abs(y) - t.socketT / 2, t.height - t.socketD - z);
   return subtract(solid, cavity, socket, ...topFrame(geo, 1).cuts);
-}
-
-/** The whole frame put together (for the preview), in lantern coordinates. */
-export function lanternAssembly(settings, geo = lanternGeometry(settings)) {
-  const pillars = atCorners(geo, move(pillarAtCorner(geo), 0, 0, geo.hB));
-  const top = move(topSdf(geo), 0, 0, geo.zT);
-  const sdf = union(baseSdf(geo), ...pillars, top);
-  const b = geo.footBox;
-  return {
-    sdf,
-    bounds: { min: [b[0] - 2, b[2] - 2, 0], max: [b[1] + 2, b[3] + 2, geo.totalHeight] },
-    info: frameInfo(geo),
-  };
 }
 
 const frameInfo = (geo) => ({

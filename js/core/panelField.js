@@ -52,7 +52,8 @@ export function panelBoxLight(settings, panel) {
  * plain(u, v) = true where the wall is a plain band (the cylinder's), tRef thick.
  * The background pattern (settings.pattern, version 1.10) fills what the photos leave plain:
  * opts.patternUV(u, v, out) maps to pattern coordinates (a lantern centres it on each side) and
- * opts.periodU makes it repeat round a cylinder.
+ * opts.periodU makes it repeat round a cylinder (whose text and photo windows then also carry on
+ * across the seam at the back; a layer that does has its own `period`).
  * Returns { eval(theta, s, out), evalUV(u, v, out, S?), layers, hasRaised: false, tMount } where
  * out receives x,y,z (front), ix,iy,iz (back), sx,sy,sz, t (mm), raise (0), mask, photoId, light,
  * u, v. evalUV works on panel coordinates directly; S (optional) is the front surface point and
@@ -79,10 +80,13 @@ export function createPanelField(settings, panel, photos, textMasks = null, opts
       return L;
     });
   let curU = 0, curV = 0;
-  const xyOf = (L, out) => { out[0] = curU - L.cx; out[1] = curV - L.cy; };
+  const xyOf = (L, out) => {
+    const du = curU - L.cx;
+    out[0] = L.period ? du - L.period * Math.round(du / L.period) : du; out[1] = curV - L.cy;
+  };
   const pr = {};
 
-  const textLayer = createPanelTextLayer(settings, textMasks);
+  const textLayer = createPanelTextLayer(settings, textMasks, opts.periodU);
   const tx = { hits: [], clear: 0 };
 
   // ---- Frame: tF thick within frameWidth of the edge, then a 45° slope down to the picture

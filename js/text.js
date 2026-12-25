@@ -17,7 +17,7 @@ export function loadFont(key) {
   return fontLoads.get(key);
 }
 
-/** Starts loading every bundled font (so the Text tab can show each font in its own style). */
+/** Starts loading every bundled font (so the font buttons can show each font in its own style). */
 export const loadAllFonts = () => Promise.all(Object.keys(TEXT_FONTS).map(loadFont));
 
 const cache = new Map(); // item id -> { key, mask }

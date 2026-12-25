@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
-import { buildPreviewGrid, buildGlowTexture, MU } from './core/previewData.js';
+import { buildPreviewGrid, fillGlowRows, MU } from './core/previewData.js';
 
 // Colours of the light in the Lit view (the viewer picks one; it only changes the preview)
 export const LIGHT_COLORS = {
@@ -12,6 +12,7 @@ export const LIGHT_COLORS = {
   yellow: { label: 'Yellow',     rgb: [1.0, 0.84, 0.42] },
   amber:  { label: 'Amber',      rgb: [1.0, 0.62, 0.25] },
 };
+const SHARP = [1600, 800], QUICK = [560, 280]; // the glow picture's size when still, and while something changes
 const AMBER = new THREE.Color(...LIGHT_COLORS.warm.rgb); // the current light colour (changed by setLightColor)
 
 export class Preview {
@@ -33,6 +34,8 @@ export class Preview {
     this.controls.target.set(0, 0, 0);
     this.controls.minDistance = 120;
     this.controls.maxDistance = 1500;
+    this._turned = false; // the person turned, moved or zoomed the view since it was last framed
+    this.controls.addEventListener('start', () => { this._turned = true; });
 
     // Lights only matter in plain mode
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x302830, 1.1));
@@ -137,6 +140,7 @@ export class Preview {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.refit();
   }
 
   /** Changes the colour of the light in the Lit view (one of LIGHT_COLORS). */
@@ -159,7 +163,8 @@ export class Preview {
     this.scene.background.set(mode === 'glow' ? 0x0d0a0f : 0x1d1a20);
     if ((mode === 'thickness') !== wasThickness && this._last) {
       const { field, settings } = this._last;
-      this.updateTexture(field, settings, 1600, 800);
+      this.updateTexture(field, settings, false);
+      this.updateTexture(field, settings, true);
     }
     if (mode !== 'thickness' && this.onHover) this.onHover(null);
   }
@@ -170,7 +175,9 @@ export class Preview {
     const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(p, this.camera);
     const hit = this.raycaster.intersectObject(this.ball, false)[0];
-    return hit && hit.uv ? { u: hit.uv.x, v: hit.uv.y, x: e.clientX - r.left, y: e.clientY - r.top } : null;
+    // (through the gap at a lantern's corner you see the inside of the far panel: not a place to point at)
+    if (!hit?.uv || (this._last?.field.kind === 'lantern' && hit.face.normal.dot(this.raycaster.ray.direction) > 0)) return null;
+    return { u: hit.uv.x, v: hit.uv.y, x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
   _hover(e) { this.onHover(this._hit(e)); }
@@ -188,11 +195,27 @@ export class Preview {
     this.ball.geometry = this.ballGeom;
   }
 
-  /** Recomputes the glow texture. Width/height control sharpness vs speed. */
-  updateTexture(field, settings, TW, TH) {
-    this._dirty = true;
+  /**
+   * Redraws the glow picture: a quick, coarse one at once, or a sharp one, which is drawn a slice at
+   * a time so the page keeps responding (it shows when it is done; a newer one replaces it).
+   */
+  updateTexture(field, settings, sharp) {
+    clearTimeout(this._drawing);
     this._last = { field, settings };
-    const data = buildGlowTexture(field, settings, TW, TH, this.mode === 'thickness' ? 'thickness' : 'glow');
+    const [TW, TH] = sharp ? SHARP : QUICK, data = new Uint8Array(TW * TH * 4);
+    const mode = this.mode === 'thickness' ? 'thickness' : 'glow';
+    let y = 0;
+    const slice = () => {
+      const until = performance.now() + (sharp ? 12 : Infinity);
+      while (y < TH && performance.now() < until) { fillGlowRows(data, field, settings, TW, TH, mode, y, Math.min(TH, y + 10)); y += 10; }
+      if (y < TH) this._drawing = setTimeout(slice);
+      else { this._drawing = 0; this._showTexture(data, TW, TH); }
+    };
+    slice();
+  }
+
+  _showTexture(data, TW, TH) {
+    this._dirty = true;
     const old = this.texture;
     const tex = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -274,7 +297,7 @@ export class Preview {
 
     // Frame the ball + base: fit the taller of (height, width/aspect) into the vertical field of view
     this._frameBox = { w: Math.max(shape.a, baseR) * 2, h: shape.c - (zBot - baseH) };
-    this.controls.target.set(0, 0, (zBot - baseH + shape.c) / 2);
+    this._aim((zBot - baseH + shape.c) / 2);
     if (this._baseMesh) this._placeBase();
   }
 
@@ -297,7 +320,7 @@ export class Preview {
     base.visible = false; // shown only while the real base is being built (see setBase)
     Object.assign(this, { _zBot: zBot, _standBase: base, _ring: null, _floor: floor, _pool: pool, _lampTop: panel.c, _lampW: panel.chordHalf });
     this._frameBox = { w: panel.chordHalf * 2, h: panel.H };
-    this.controls.target.set(0, 0, 0);
+    this._aim(0);
     if (this._baseMesh) this._placeBase();
   }
 
@@ -315,7 +338,7 @@ export class Preview {
     this.group.add(pool);
     Object.assign(this, { _zBot: zBot, _standBase: null, _ring: null, _floor: floor, _pool: pool, _lampTop: cyl.top, _lampW: cyl.R });
     this._frameBox = { w: cyl.D, h: cyl.H + 20 };
-    this.controls.target.set(0, 0, (floorZ + cyl.top) / 2);
+    this._aim((floorZ + cyl.top) / 2);
     if (this._baseMesh) this._placeBase();
   }
 
@@ -334,7 +357,7 @@ export class Preview {
     const top = g.totalHeight + table;
     Object.assign(this, { _zBot: zBot, _standBase: null, _ring: null, _floor: floor, _pool: pool, _lampTop: top, _lampW: g.width / 2 });
     this._frameBox = { w: g.width, h: g.totalHeight };
-    this.controls.target.set(0, 0, (table + top) / 2);
+    this._aim((table + top) / 2);
     if (this._baseMesh) this._placeBase();
   }
 
@@ -349,7 +372,7 @@ export class Preview {
       this._floor.position.z = this._zBot;
       if (this._pool) this._pool.position.z = this._zBot + 0.2;
       this._frameBox = { w: this._lampW * 2, h: this._lampTop - this._zBot };
-      this.controls.target.set(0, 0, (this._zBot + this._lampTop) / 2);
+      this._aim((this._zBot + this._lampTop) / 2);
     }
   }
 
@@ -396,16 +419,46 @@ export class Preview {
     if (this._floor) this._floor.position.z = bottom;
     if (this._pool) this._pool.position.z = bottom + 0.2;
     this._frameBox = { w: Math.max(this._lampW, this._baseInfo.width / 2) * 2, h: this._lampTop - bottom };
-    this.controls.target.set(0, 0, (bottom + this._lampTop) / 2);
+    this._aim((bottom + this._lampTop) / 2);
   }
 
+  /** The middle of the lamp moved to this height: the view moves along (same angle, same distance). */
+  _aim(z) {
+    const dz = z - (this._aimZ ?? 0);
+    this._aimZ = z;
+    this.controls.target.z += dz; this.camera.position.z += dz;
+  }
+
+  /** How far away the whole lamp just fits the view. */
+  _fitDistance() {
+    const box = this._frameBox || { w: 200, h: 200 };
+    const needH = Math.max(box.h, box.w / Math.max(0.3, this.camera.aspect)) * 1.25;
+    return needH / 2 / Math.tan((this.camera.fov * Math.PI) / 360) + Math.max(box.w, box.h) / 2;
+  }
+
+  /** Shows the whole lamp from the front. */
   frame() {
     this._dirty = true;
-    const t = this.controls.target, box = this._frameBox || { w: 200, h: 200 };
-    const vfov = (this.camera.fov * Math.PI) / 180;
-    const needH = Math.max(box.h, box.w / Math.max(0.3, this.camera.aspect)) * 1.25;
-    const dist = needH / 2 / Math.tan(vfov / 2) + Math.max(box.w, box.h) / 2;
-    this.camera.position.set(t.x, t.y - dist, t.z + dist * 0.12);
+    const z = this._aimZ ?? 0, dist = this._fit = this._fitDistance();
+    this.controls.target.set(0, 0, z);
+    this.camera.position.set(0, -dist, z + dist * 0.12);
     this.controls.update();
+    this._turned = false;
   }
+
+  /**
+   * After the lamp changed size: it should look bigger or smaller, so the view stays put, but it
+   * moves back when the whole lamp was in view and no longer is, and closer when it became tiny.
+   */
+  settle() {
+    const fit = this._fitDistance(), before = this._fit ?? fit;
+    this._fit = fit; this._dirty = true;
+    if (Math.abs(fit - before) < 1) return;
+    const t = this.controls.target, from = this.camera.position.clone().sub(t), dist = from.length();
+    const to = dist > before * 0.97 && dist < fit ? fit : dist > fit * 2.1 ? fit * 1.6 : dist;
+    this.camera.position.copy(t).add(from.setLength(to));
+  }
+
+  /** After the window changed, or the base arrived: frames the lamp again unless the person turned the view. */
+  refit() { if (this._turned) this.settle(); else this.frame(); }
 }

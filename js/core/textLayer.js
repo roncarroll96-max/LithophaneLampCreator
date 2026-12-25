@@ -139,9 +139,10 @@ export function createTextLayer(settings, shape, masks) {
 
 /**
  * Text on a flat panel: the same masks, placed by panel coordinates (u right, v up, mm, from the
- * middle). Returns { sample(u, v, out) } filling out.hits / out.clear like createTextLayer, or null.
+ * middle). period: how far round a cylinder is, so text at the back carries on across the seam.
+ * Returns { sample(u, v, out) } filling out.hits / out.clear like createTextLayer, or null.
  */
-export function createPanelTextLayer(settings, masks) {
+export function createPanelTextLayer(settings, masks, period = 0) {
   const list = (settings.texts || []).filter((it) => !it.hidden && it.text && it.text.trim() && masks && masks[it.id]);
   if (!list.length) return null;
   const items = list.map((it) => {
@@ -153,7 +154,8 @@ export function createPanelTextLayer(settings, masks) {
     out.hits.length = 0;
     out.clear = 0;
     for (const p of items) {
-      const lx0 = u - p.x, ly0 = v - p.y;
+      const du = u - p.x, ly0 = v - p.y;
+      const lx0 = period ? du - period * Math.round(du / period) : du;
       if (Math.abs(lx0) > p.reach || Math.abs(ly0) > p.reach) continue;
       const lx = lx0 * p.cr + ly0 * p.sr, ly = -lx0 * p.sr + ly0 * p.cr;
       const m = p.mask;

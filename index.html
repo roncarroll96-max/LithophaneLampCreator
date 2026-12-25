@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lithophane Lamp Creator</title>
-  <meta name="description" content="Turn a photo into a printable lithophane ball lamp (STL).">
+  <meta name="description" content="Turn your photos into a glowing 3D printed lamp: balls, the Moon, a cube, panels, lanterns and cylinders. Everything stays in your browser.">
   <link rel="stylesheet" href="css/app.css">
   <script type="importmap">
     { "imports": {
@@ -17,59 +17,59 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Lithophane Lamp Creator</span>
+      <h1 class="brand-name">Lithophane Lamp Creator</h1>
       <span class="brand-version" id="appVersion" title="App version"></span>
-      <a class="brand-link" href="tips.html" target="_blank" rel="noopener" title="Slicer settings that generally work well">Print tips</a>
+      <a class="brand-link" href="tips.html" target="_blank" rel="noopener" title="Slicer settings that generally work well"><span class="wide">Print tips</span><span class="narrow">Tips</span></a>
     </div>
-    <nav class="top-actions">
-      <button class="btn ghost" id="btnNew" title="Start a new project">New</button>
-      <button class="btn ghost" id="btnOpenProject" title="Open a saved .lithoproj file">Open project</button>
-      <button class="btn ghost" id="btnSaveProject" title="Save photo and settings to a file">Save project</button>
-      <button class="btn primary" id="btnChoosePhoto">Choose photo</button>
-    </nav>
-    <input type="file" id="filePhoto" accept="image/*,.heic,.heif" hidden>
+    <div class="top-actions" role="group" aria-label="Project">
+      <button class="btn ghost" id="btnNew" title="Start a new lamp">New</button>
+      <button class="btn ghost" id="btnOpenProject" title="Open a saved .lithoproj file">Open<span class="wide"> project</span></button>
+      <button class="btn ghost" id="btnSaveProject" title="Save the photos and settings to a file">Save<span class="wide"> project</span></button>
+    </div>
+    <input type="file" id="filePhoto" accept="image/*,.heic,.heif" multiple hidden>
+    <input type="file" id="fileReplace" accept="image/*,.heic,.heif" hidden>
     <!-- No file filter: iPhones and iPads grey out the .lithoproj extension -->
     <input type="file" id="fileProject" hidden>
   </header>
 
+  <nav class="step-bar" aria-label="Steps"><ol id="steps"></ol></nav>
+
   <main class="workspace">
     <section class="viewport" id="viewport" aria-label="3D preview">
       <div class="view-toggle" role="group" aria-label="Preview style">
-        <button class="seg active" data-view="glow">Lit</button>
-        <button class="seg" data-view="plain">Plain</button>
-        <button class="seg" data-view="thickness" title="Grey map of wall thickness: white = thinnest, black = thickest">Thickness</button>
+        <button class="seg active" data-view="glow" aria-pressed="true">Lit</button>
+        <button class="seg" data-view="plain" aria-pressed="false">Plain</button>
+        <button class="seg" data-view="thickness" aria-pressed="false" title="Grey map of wall thickness: white = thinnest, black = thickest">Thickness</button>
       </div>
       <div class="light-pick" id="lightPick" role="group" aria-label="Light colour"></div>
       <div class="thick-legend" id="thickLegend" hidden>
         <div class="thick-bar"></div>
         <div class="thick-labels"><span id="thickMin"></span><span id="thickMax"></span></div>
-        <div class="thick-hint">Point at the ball to read the wall thickness.</div>
+        <div class="thick-hint" id="thickHint"></div>
       </div>
       <div class="thick-readout" id="thickReadout" hidden></div>
       <button class="btn ghost small view-reset" id="btnResetView">Reset view</button>
-      <div class="empty-state" id="emptyState">
-        <div class="empty-card">
-          <div class="empty-title">Drop a photo here</div>
-          <div class="empty-sub">or</div>
-          <button class="btn primary" id="btnChoosePhoto2">Choose photo</button>
-          <div class="empty-note">Your photo stays on this computer. Nothing is uploaded.</div>
-        </div>
-      </div>
-      <div class="busy" id="busy" hidden>Updating…</div>
-      <div class="drop-hint" id="dropHint" hidden>Drop to use this photo</div>
+      <div class="view-hint" id="viewHint" hidden></div>
+      <div class="busy" id="busy" role="status" hidden></div>
+      <div class="drop-hint" id="dropHint" hidden>Drop your photos (or a saved project) here</div>
     </section>
 
-    <aside class="panel" id="panel">
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="photo" role="tab">Photo</button>
-        <button class="tab" data-tab="ball" role="tab">Shape</button>
-        <button class="tab" data-tab="markings" role="tab">Markings</button>
-        <button class="tab" data-tab="text" role="tab">Text</button>
-        <button class="tab" data-tab="base" role="tab">Base</button>
-        <button class="tab" data-tab="export" role="tab">Export</button>
+    <section class="panel" aria-label="This step">
+      <div class="step-body" id="stepBody"></div>
+      <div class="foot">
+        <div id="exportStrip" hidden>
+          <div class="row">
+            <span class="grow" id="exportName"></span><span id="exportPct"></span>
+            <button class="btn small" id="btnStopExport">Stop</button>
+          </div>
+          <div class="progress" role="progressbar" aria-label="Building the file" aria-valuemin="0" aria-valuemax="100"><div id="exportBar"></div></div>
+        </div>
+        <div class="foot-row">
+          <button class="btn" id="btnBack" hidden>Back</button>
+          <button class="btn primary" id="btnNext"></button>
+        </div>
       </div>
-      <div class="tab-body" id="tabBody"></div>
-    </aside>
+    </section>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

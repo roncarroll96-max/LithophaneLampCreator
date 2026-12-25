@@ -79,16 +79,23 @@ export function buildCylinder(settings) {
 /** Is a point in one of the plain bands (bottom band or top rim)? */
 const inBand = (shape, v) => v < shape.bottom + shape.band || v > shape.top - shape.rim;
 
+/** The window of a photo that goes round the tube: its width (mm), height / width, and side fade. */
+export function wrapWindow(settings, shape) {
+  const wrap = clamp(settings.cylinder?.wrap ?? 1, 0.2, 1), all = wrap >= 0.999;
+  // All the way round: a little wider than the tube, so near the back its two ends can fade together
+  const fade = all ? clamp(shape.C * 0.06, 8, 24) : 0;
+  const W = all ? shape.C + 2 * fade : wrap * shape.C;
+  // It covers the part that shows: between the bottom band and the top rim
+  return { all, fade, W, H: shape.H - shape.band - shape.rim + 1, aspect: (shape.H - shape.band - shape.rim + 1) / W };
+}
+
 /**
  * Photo layers round the cylinder. A photo with a window (panelW) sits where it was put, like on a
  * flat panel. A photo that "fills" goes round by the wrap setting: all the way round, its right
  * end fades into its left end at the back; less than that, a front window with soft sides.
  */
 export function cylinderLayers(settings, shape, photos) {
-  const wrap = clamp(settings.cylinder?.wrap ?? 1, 0.2, 1);
-  const { C, H } = shape;
-  // a filling photo covers the part that shows: between the bottom band and the top rim
-  const Hv = H - shape.band - shape.rim, cyV = (shape.band - shape.rim) / 2;
+  const win = wrapWindow(settings, shape), { C } = shape;
   const out = [];
   for (const cfg of settings.photos || []) {
     if (cfg.hidden || !photos || !photos[cfg.id]) continue;
@@ -96,20 +103,17 @@ export function cylinderLayers(settings, shape, photos) {
     if (p.panelW > 0) {
       const L = preparePhotoLayer(p, photos[cfg.id], p.panelW);
       L.cx = p.panelX || 0; L.cy = p.panelY || 0;
+      L.period = C; // a window at the back carries on across the seam
       out.push(L);
-    } else if (wrap >= 0.999) {
-      // All the way round: a window a little wider than the tube, and a copy of it one turn on, so
-      // near the back the photo's right end fades into its left end
-      const f = clamp(C * 0.06, 8, 24);
-      const L = preparePhotoLayer({ ...p, feather: f, windowShape: 'rect' }, photos[cfg.id], C + 2 * f, Hv + 1);
-      L.cx = 0; L.cy = cyV; L.featherY = 0.5; // soft only where the ends meet, not at the top and bottom
-      out.push({ ...L, cx: C }, L); // the copy first: it lies on top where they overlap
-    } else {
-      const W = wrap * C;
-      const L = preparePhotoLayer({ ...p, feather: Math.max(6, p.feather), windowShape: 'rect' }, photos[cfg.id], W, Hv + 1);
-      L.cx = 0; L.cy = cyV; L.featherY = 0.5;
-      out.push(L);
+      continue;
     }
+    const L = preparePhotoLayer({ ...p, feather: win.all ? win.fade : Math.max(6, p.feather), windowShape: 'rect' }, photos[cfg.id], win.W, win.H);
+    // soft only at the ends, not at the top and bottom
+    L.cx = 0; L.cy = (shape.band - shape.rim) / 2; L.featherY = 0.5;
+    // All the way round: a copy of it one turn on, so near the back the photo's right end fades into
+    // its left end (the copy first: it lies on top where they overlap)
+    if (win.all) out.push({ ...L, cx: C });
+    out.push(L);
   }
   return out;
 }
@@ -144,7 +148,7 @@ export function createCylinderField(settings, shape, photos, textMasks = null) {
     layers: cylinderLayers(settings, shape, photos),
     light: cylinderLight(settings, shape),
     plain: (u, v) => inBand(shape, v),
-    periodU: shape.C, // the pattern joins up at the back
+    periodU: shape.C, // the pattern joins up at the back, and text there carries on across the seam
   });
   return { ...f, kind: 'cylinder' };
 }

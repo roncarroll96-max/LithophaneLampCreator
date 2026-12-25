@@ -19,6 +19,7 @@ import { trimPart, trimPartList, ROOF_LABELS } from './christmas.js';
 import { buildCylinder, createCylinderField, buildCylinderMesh } from './cylinder.js';
 import { buildLid, LID_STYLES } from './lid.js';
 import { simplifyMesh } from './simplify.js';
+import { buildLampShape } from './lamp.js';
 
 export const TRIM_STEP = 0.3; // mm grid for the trim pieces (fine filigree)
 
@@ -51,8 +52,6 @@ const stages = (onProgress, split = 0.6) => [(v) => onProgress(v * split), (v) =
 const isPanel = (settings) => SHAPES[settings.shape]?.body === 'panel';
 const isLantern = (settings) => SHAPES[settings.shape]?.body === 'lantern';
 const isCylinder = (settings) => SHAPES[settings.shape]?.body === 'cylinder';
-const lampShape = (settings) => (isPanel(settings) ? buildPanel(settings) : isCylinder(settings) ? buildCylinder(settings)
-  : buildEllipsoidShape(bodyAxes(settings), collarDims(settings).ro));
 
 /** The lamp itself: a ball, cube, flat panel or cylinder. Returns { mesh, label }. */
 export function lampMesh(data, onProgress = () => {}) {
@@ -102,7 +101,7 @@ function rawLampMesh({ settings, photos, textMasks, moon, stepInner, stepOuter }
  * Returns { mesh, label, info }.
  */
 export function baseMesh(settings, part = 'base') {
-  const base = buildBase(settings, lampShape(settings));
+  const base = buildBase(settings, buildLampShape(settings));
   if (!base) return null;
   const p = base.parts[part];
   if (!p) return null;
@@ -173,7 +172,7 @@ export function partList(data) {
   if (!(isPanel(s) && (s.base?.panelKind || 'lightbox') === 'none')) {
     const box = isPanel(s) && s.base?.panelKind === 'enclosure';
     list.push({ name: box ? 'Box' : 'Base', copies: 1, weight: 1, make: () => { const b = baseMesh(s); return b && b.mesh; } });
-    if (buildBase(s, lampShape(s))?.parts.cover) { // a puck tray under a narrow opening, or the panel box's back
+    if (buildBase(s, buildLampShape(s))?.parts.cover) { // a puck tray under a narrow opening, or the panel box's back
       list.push({ name: box ? 'Box back' : 'Base bottom cover', copies: 1, weight: 1, make: () => baseMesh(s, 'cover').mesh });
     }
   }

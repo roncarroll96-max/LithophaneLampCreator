@@ -32,15 +32,15 @@ export function buildPreviewGrid(field, NT = 360, NS = 180) {
 }
 
 /**
- * Glow texture, RGBA8, width TW over theta and height TH over s.
+ * Fills rows y0 up to y1 of the glow texture (data: RGBA8, width TW over theta, height TH over s),
+ * so a big one can be drawn a slice at a time.
  * mode 'glow' = simulated backlight brightness; 'thickness' = grey map of wall thickness
  * (white = Thinnest, black = Thickest; carved and raised lines past Thickest stay black).
  */
-export function buildGlowTexture(field, settings, TW, TH, mode = 'glow') {
-  const data = new Uint8Array(TW * TH * 4);
+export function fillGlowRows(data, field, settings, TW, TH, mode, y0, y1) {
   const ev = {};
   const { tMin, tMax } = settings;
-  for (let y = 0; y < TH; y++) {
+  for (let y = y0; y < y1; y++) {
     const s = (y + 0.5) / TH;
     const rowFalloff = 1.12 - 0.3 * s; // the light sits below the ball
     for (let x = 0; x < TW; x++) {
@@ -61,5 +61,4 @@ export function buildGlowTexture(field, settings, TW, TH, mode = 'glow') {
       data[o] = data[o + 1] = data[o + 2] = g; data[o + 3] = 255;
     }
   }
-  return data;
 }

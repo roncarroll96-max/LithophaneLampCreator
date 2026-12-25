@@ -81,13 +81,13 @@ export function download(blob, filename) {
 }
 
 /**
- * Downloads a .lithoproj file containing the settings and the photos.
- * photos: [{ id, name, blob }] matching settings.photos by id.
+ * Downloads a .lithoproj file containing the settings, the photos and how far along it is.
+ * photos: [{ id, name, blob }] matching settings.photos by id. step, visited: see core/flow.js.
  */
-export async function saveProjectFile({ settings, photos }, filename) {
+export async function saveProjectFile({ settings, photos, step, visited }, filename) {
   const doc = {
     format: FILE_TAG, version: 2, savedAt: new Date().toISOString(),
-    settings,
+    settings, step, visited,
     photos: await Promise.all((photos || []).map(async (p) => ({ id: p.id, name: p.name || null, data: await blobToDataUrl(p.blob) }))),
   };
   download(new Blob([JSON.stringify(doc)], { type: 'application/json' }), filename);
@@ -109,7 +109,7 @@ export async function readProjectFile(file) {
       .filter((p) => p && typeof p.id === 'string')
       .map((p) => ({ id: p.id, name: typeof p.name === 'string' ? p.name : 'photo', blob: dataUrlToBlob(p.data) }))
       .filter((p) => p.blob);
-    return { settings: doc.settings, photos };
+    return { settings: doc.settings, photos, step: doc.step, visited: doc.visited };
   }
   // version 1: a single photo
   const blob = dataUrlToBlob(doc.photo);

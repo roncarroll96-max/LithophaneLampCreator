@@ -8,18 +8,19 @@ export const SIZE_PRESETS = {
   L: { label: 'Large', diameter: 200, footballLength: 280, footballWidth: 175, cubeSize: 130 },
 };
 
+/** The shapes, in the order they are shown. about: one line for the person choosing. */
 export const SHAPES = {
-  basketball: { label: 'Basketball', body: 'sphere', markings: 'basketball', ready: true },
-  sphere: { label: 'Plain sphere', body: 'sphere', markings: 'none', ready: true },
-  soccer: { label: 'Soccer ball', body: 'sphere', markings: 'soccer', ready: true },
-  football: { label: 'Football', body: 'football', markings: 'football', ready: true },
-  baseball: { label: 'Baseball / softball', body: 'sphere', markings: 'baseball', ready: true },
-  volleyball: { label: 'Volleyball', body: 'sphere', markings: 'volleyball', ready: true },
-  moon: { label: 'Moon', body: 'sphere', markings: 'moon', ready: true },
-  cube: { label: 'Cube (5 photos)', body: 'cube', markings: 'none', ready: true },
-  panel: { label: 'Flat panel', body: 'panel', markings: 'none', ready: true },
-  lantern: { label: 'Lantern (3–6 panels)', body: 'lantern', markings: 'none', ready: true },
-  cylinder: { label: 'Cylinder (wide photo)', body: 'cylinder', markings: 'none', ready: true },
+  basketball: { label: 'Basketball', body: 'sphere', markings: 'basketball', about: 'A ball with basketball lines. Photos go on the front, back, sides and top.' },
+  soccer: { label: 'Soccer ball', body: 'sphere', markings: 'soccer', about: 'A ball with darker pentagons. Photos go on the front, back, sides and top.' },
+  football: { label: 'Football', body: 'football', markings: 'football', about: 'Lies on its side, laces up. A photo goes on each long side.' },
+  baseball: { label: 'Baseball', body: 'sphere', markings: 'baseball', about: 'A baseball or softball with stitched seams. Photos go on the front, back, sides and top.' },
+  volleyball: { label: 'Volleyball', body: 'sphere', markings: 'volleyball', about: 'A ball with volleyball panels. Photos go on the front, back, sides and top.' },
+  moon: { label: 'Moon', body: 'sphere', markings: 'moon', about: 'The real Moon, from NASA maps. Leave it plain or let a photo fade into it.' },
+  sphere: { label: 'Plain sphere', body: 'sphere', markings: 'none', about: 'A smooth ball with no lines. Photos go on the front, back, sides and top.' },
+  cube: { label: 'Cube', body: 'cube', markings: 'none', about: 'Five photos: one on each side and one on top.' },
+  panel: { label: 'Flat panel', body: 'panel', markings: 'none', about: 'One photo, or a collage, that stands in a lighted box or on a stand.' },
+  lantern: { label: 'Lantern', body: 'lantern', markings: 'none', about: 'Three to six flat panels in a printed frame, a photo on each side.' },
+  cylinder: { label: 'Cylinder', body: 'cylinder', markings: 'none', about: 'A tube for one wide photo all the way round, or up to four side by side.' },
 };
 
 /** The lantern's own settings (see core/lantern.js). */
@@ -134,6 +135,7 @@ export function defaultPhotoSettings() {
     panelX: 0, panelY: 0,   // flat panel: window centre, mm right of / above the middle
     panelW: null,           // flat panel: window width (mm); null = the photo fills the panel
     side: null,             // lantern: which panel the photo fills (0 front, 1 right, 2 back, 3 left)
+    cubeFace: null,         // cube: the face the photo is fitted to (0 front, 1 back, 2 left, 3 right, 4 top); null = placed by hand
   };
 }
 
@@ -232,6 +234,7 @@ export function mergeSettings(saved) {
     if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) Object.assign(d[k], saved[k]);
     else d[k] = saved[k];
   }
+  if (!SHAPES[d.shape]) d.shape = defaultSettings().shape; // a shape this version doesn't know
   // Before version 2 the lines showed through photos (fade 30%). Projects still at that old
   // default now hide them, as asked (2026-11-19); a fade someone chose themselves is kept.
   if (!(saved.version >= 2) && d.markings.fade === 0.3) d.markings.fade = 1;

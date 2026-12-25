@@ -9,7 +9,7 @@ from reportlab.lib.units import inch
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-                                PageBreak, Flowable, KeepTogether)
+                                PageBreak, Flowable, KeepTogether, CondPageBreak)
 
 OUT = sys.argv[1]
 
@@ -41,6 +41,17 @@ BUL = ParagraphStyle('BUL', parent=BODY, leftIndent=14, bulletIndent=4, spaceAft
 
 def P(t, s=BODY):
     return Paragraph(t, s)
+
+
+def with_headings_kept(s):
+    """A heading never stands alone at the bottom of a page: it moves on with what follows it."""
+    out = []
+    for k, x in enumerate(s):
+        if isinstance(x, Paragraph) and x.style in (H2, H3) and not (k and getattr(s[k - 1], 'style', None) in (H2, H3)):
+            drawing = next((y for y in s[k + 1:k + 2] if isinstance(y, BallZones)), None)
+            out.append(CondPageBreak((4.2 if drawing else 1.7) * inch))
+        out.append(x)
+    return out
 
 
 def bullets(items):
@@ -195,7 +206,7 @@ class BallZones(Flowable):
         label(cx + 0.3 * inch, cy + 1.07 * inch, lx, 3.0 * inch, 'Carved lines',
               ['Up to Thickest + 0.4 mm (3.4 mm by default)'])
         label(cx + 1.05 * inch, cy - 0.15 * inch, lx, 2.45 * inch, 'Plain ball (outside the photo)',
-              ['Set by "Plain ball brightness" (1.79 mm at 55%)'])
+              ['Set by "Brightness" under Extras (1.79 mm at 55%)'])
         label(cx + 0.5 * inch, cy - 0.2 * inch, lx, 1.85 * inch, 'Photo window',
               ['Between Thinnest and Thickest, by grey shade'])
         label(cx + 0.5 * inch, cy - r + 0.05 * inch, lx, 1.05 * inch, 'Plain band above the opening',
@@ -271,7 +282,7 @@ def app_guide(path):
                             title='Lithophane Lamp Creator - Settings Guide')
     s = []
     s.append(P('Lithophane Lamp Creator', H1))
-    s.append(P('Settings guide for version 1.11: what every setting does, and how it changes the thickness of the '
+    s.append(P('Settings guide for version 1.13: what every setting does, and how it changes the thickness of the '
                'lamp\'s walls', SUB))
 
     s.append(P('The one idea behind everything', H2))
@@ -284,11 +295,11 @@ def app_guide(path):
     s.append(Spacer(1, 10))
     s.append(GreyBar())
     s.append(Spacer(1, 6))
-    s.append(P('The picture\'s detail is on the <b>inside</b> of the lamp. The outside stays smooth (unless you choose '
-               'raised lines or raised text).'))
+    s.append(P('The picture\'s detail is on the <b>outside</b> of the lamp to start, facing you. "Picture detail on the" '
+               '(Specs, under Wall thickness) can put it inside instead, so the outside stays smooth.'))
     s.append(callout('Click <b>Thickness</b> above the 3D preview to see the walls as a grey map. Point at the lamp '
-                     '(or tap it on a phone or tablet) to read the wall thickness there in mm. "Plain ball brightness" '
-                     'also shows its thickness in mm, for example "55% (1.79 mm)".', 'Reading thicknesses in the app'))
+                     '(or tap it on a phone or tablet) to read the wall thickness there in mm. The brightness of the plain areas '
+                     '(Extras step) also shows its thickness in mm, for example "55% (1.79 mm)".', 'Reading thicknesses in the app'))
 
     s.append(P('Thickness in each area of the lamp', H2))
     s.append(BallZones())
@@ -300,9 +311,9 @@ def app_guide(path):
          '8 mm wide blend'],
         ['Cut-out photo background', '"Background": Blend in (whatever is behind), Bright (Thinnest) or Dark (Thickest)',
          'Blend in'],
-        ['Plain ball outside the photos', '"Plain ball brightness" (Photo tab). 100% = Thinnest, 0% = Thickest',
+        ['Plain areas without a photo', '"Brightness" (Extras step, Plain areas). 100% = Thinnest, 0% = Thickest',
          '55% = 1.79 mm'],
-        ['Pattern where there\'s no photo', 'Panels, lantern sides, cylinder (Photo tab). Lattice lines go to nearly Thickest; '
+        ['Pattern where there\'s no photo', 'Panels, lantern sides, cylinder (Extras step, Plain areas). Lattice lines go to nearly Thickest; '
          'stars and snowflakes to Thinnest on a darker ground; wood grain in between', 'None'],
         ['Moon surface', 'NASA\'s brightness map plus "Crater depth", between Thinnest and Thickest', '0.80 to 3.00 mm'],
         ['Carved lines', 'Pushed toward Thickest + 0.4 mm by "Darkness"; hidden inside photos by "Hide lines under photos"',
@@ -322,103 +333,39 @@ def app_guide(path):
         ['Flat panel with the enclosed box or light box', 'Even glow: thinner where less light reaches (far from the puck, or higher up from the strip)', 'Strength 50%'],
         ['Lantern panels', 'Even glow: thinner higher up, farther from the puck in the base', 'Strength 50%'],
     ], [1.75 * inch, 3.75 * inch, 1.5 * inch]))
-    s.append(P('"Picture detail on the" (Shape tab) changes which side is bumpy, never the thickness: the light and '
-               'dark come out the same. Inside (the default) keeps a ball smooth outside; Outside presses the picture '
-               'into the outer surface. On a flat panel the default puts the picture and frame on the back; Front puts '
-               'them on the front with a flat back. A panel\'s edge is as thick as the frame.', SMALL))
+    s.append(P('"Picture detail on the" (Specs step) changes which side is bumpy, never the thickness: the light and '
+               'dark come out the same. Outside (the default) presses the picture into the outer surface; Inside keeps a '
+               'ball smooth outside. On a flat panel the default puts the picture and frame on the front with a flat '
+               'back; Back puts them on the back. A panel\'s edge is as thick as the frame.', SMALL))
 
-    s.append(P('Photo tab', H2))
-    s.append(P('Photos on the ball', H3))
-    s.append(table([
-        ['Control', 'What it does'],
-        ['+ Add photo', 'Adds a photo (up to 6). Each new one goes on the next free side: front, back, left, right, then '
-         'the top. On the cube, each fills its face.'],
-        ['The list', 'Pick a photo to edit it. Where photos overlap, the one higher in the list is in front; its soft '
-         'edge fades into the one below. Use the up and down arrows to change the order.'],
-        ['Hide, Copy, Remove', 'Hide keeps the photo but leaves it off the lamp. Copy makes a second one a little further '
-         'round. Remove takes it off.'],
-        ['Dragging', 'Drag the <b>selected</b> photo on the 3D lamp to move it. Dragging anywhere else turns the view.'],
-        ['Pattern where there\'s no photo', 'Flat panel, lantern and cylinder: None, Diamond lattice, Honeycomb, Wood grain '
-         'or Stars and snowflakes, and Pattern size. It fills what the photos leave plain (on a lantern, every side '
-         'without a photo, centred on the side; round a cylinder it joins up at the back).'],
-    ], [1.5 * inch, 5.5 * inch]))
-    s.append(P('Selected photo and its grey map', H3))
-    s.append(P('The black-and-white picture is the selected photo\'s <b>grey map</b>: exactly what gets turned into '
-               'thickness. White = thinnest, black = thickest. <b>Change photo</b> swaps the picture and keeps its place. '
-               '<b>Hold: original</b> shows the photo before your Tone changes. <b>Auto adjust</b> sets the Tone sliders '
-               'for you (logos usually need more contrast than it picks). For a cut-out photo (transparent background), '
-               'a <b>Background</b> section chooses Blend in, Bright or Dark, plus <b>Edge softness</b>.'))
-    s.append(P('Tone: these change the grey map, so they change the thickness', H3))
-    s.append(table([
-        ['Setting', 'What it does to the picture', 'What it does to the walls'],
-        ['Black point', 'Every grey at or darker than this becomes pure black.', 'Raising it makes more of the picture '
-         'print at the Thickest setting. Good for making dark areas solid.'],
-        ['White point', 'Every grey at or lighter than this becomes pure white.', 'Lowering it makes more of the picture '
-         'print at the Thinnest setting. Good for clean bright areas.'],
-        ['Brightness', 'Makes the whole picture lighter (+) or darker (-).', '+ makes every wall thinner. - makes every '
-         'wall thicker.'],
-        ['Contrast', 'Pushes greys away from middle grey, toward black and white.', 'Spreads thicknesses toward both '
-         'ends. Middle grey (1.9 mm by default) stays put. The best slider for logos.'],
-        ['Midtones', 'Moves the middle greys lighter (right) or darker (left). Black and white stay the same.',
-         'Right = thinner mid-tone walls, which brings out detail in shadows.'],
-        ['Sharpen', 'Makes edges crisper by lightening the light side and darkening the dark side of each edge.',
-         'Steeper thickness changes at edges. Too much (above about 1.0) causes light halos around shapes.'],
-        ['Invert (negative)', 'Swaps black and white.', 'Thin becomes thick and thick becomes thin.'],
-    ], [1.15 * inch, 2.75 * inch, 3.1 * inch]))
-    s.append(P('Position in window: moves the picture inside its window; does not change thickness', H3))
-    s.append(table([
-        ['Setting', 'What it does'],
-        ['Zoom', 'Enlarges or shrinks the picture inside the window (0.5x to 4x).'],
-        ['Move left / right, Move up / down', 'Slides the picture inside the window.'],
-        ['Rotate', 'Turns the picture inside the window (-180 to 180 degrees).'],
-    ], [2.2 * inch, 4.8 * inch]))
-    s.append(P('Photo window on the ball: where the window sits and how big it is', H3))
-    s.append(table([
-        ['Setting', 'What it does'],
-        ['Around the ball, Up / down', 'Where the window\'s centre is (0 degrees = front). Dragging the photo sets these too.'],
-        ['Size (how far around)', 'How wide the window is, in degrees and mm.'],
-        ['Window height', 'Matches the photo, or a fixed % of the width.'],
-        ['Soft edge', 'Width of the fade at the window\'s edge (0 to 40 mm, default 8).'],
-        ['Window shape', 'Rectangle or oval.'],
-        ['Projection', '<b>Natural</b>: no squeezing, best for a side. <b>Flat</b>: best for the top or a small photo. '
-         '<b>Straight-on</b>: no distortion on a flat face (the cube uses it). <b>Wrap</b>: all the way round.'],
-    ], [2.2 * inch, 4.8 * inch]))
-    s.append(P('Photo on the panel (flat panel instead of the window on the ball)', H3))
-    s.append(table([
-        ['Setting', 'What it does'],
-        ['Fill the whole panel', 'On (the first photo): the photo covers the panel, cropped to its shape. Drag it on the '
-         'panel, or use Zoom and Move, to choose what shows.'],
-        ['Left / right, Up / down, Width', 'Off: the photo sits in a window of this size and place (later photos start '
-         'this way). Drag it on the panel to move it.'],
-        ['Arrange as collage', 'With 2 or more photos: lays them out in a grid inside the frame, in list order.'],
-    ], [2.2 * inch, 4.8 * inch]))
-    s.append(P('<b>Plain ball / plain panel</b> (bottom of the tab): the brightness outside your photos. '
-               '100% = Thinnest, 0% = Thickest.', BODY))
+    s.append(P('The seven steps', H2))
+    s.append(P('The app leads you through <b>1 Shape, 2 Specs, 3 Photo, 4 Adjust, 5 Extras, 6 Base and 7 Export</b>. Next and '
+               'Back are always at the bottom, and the numbers along the top jump to any step in any order. Every step '
+               'starts with settings that work. When you change the shape later, your photos and text come along; when '
+               'you go back to an earlier shape, everything is where you left it.'))
 
-    s.append(P('Shape tab', H2))
+    s.append(P('Steps 1 and 2: Shape and Specs', H2))
     s.append(table([
         ['Setting', 'What it does', 'Effect on the walls', 'Range / default'],
-        ['Shape', 'Basketball, plain sphere, soccer, football, baseball/softball, volleyball, Moon, Cube (5 photos) or '
-         'Flat panel.',
+        ['Shape', 'Basketball, soccer ball, football, baseball, volleyball, Moon, plain sphere, cube, flat panel, lantern '
+         'or cylinder. Pick one from the pictures.',
          'Sets the body and its lines.', 'Basketball'],
         ['Size', 'Small / Medium / Large or custom. Balls 100/150/200 mm; footballs 160 x 100 / 240 x 150 / '
          '280 x 175 mm; cube 80/100/130 mm.', 'A bigger lamp spreads the picture over more area.', 'Medium'],
-        ['Thinnest (brightest)', 'Thickness used for pure white.', 'Lower = brighter highlights, but more fragile. Keep at '
+        ['Wall thickness: Thinnest (brightest)', 'Thickness used for pure white.', 'Lower = brighter highlights, but more fragile. Keep at '
          'least 0.8 mm with a 0.4 mm nozzle (two printed lines).', '0.4 to 2.0 mm<br/>Default 0.8'],
-        ['Thickest (darkest)', 'Thickness used for pure black.', 'Higher = darker shadows. Past about 3 mm in white PLA '
+        ['Wall thickness: Thickest (darkest)', 'Thickness used for pure black.', 'Higher = darker shadows. Past about 3 mm in white PLA '
          'little light gets through.', '1.5 to 5.0 mm<br/>Default 3.0'],
-        ['Picture detail on the', 'Outside or Inside (balls, cube); Front or Back (panel). Outside / Front puts the '
+        ['Wall thickness: Picture detail on the', 'Outside or Inside (balls, cube); Front or Back (panel). Outside / Front puts the '
          'bumpy side toward you, which usually looks crisper when lit; the ball is then textured to the touch. The '
          'collar, and a cube\'s top face (it prints on the bed), keep their detail inside.',
          'None: same thickness either way.', 'Outside (Front)'],
         ['Opening, collar height, collar wall', 'The hole the light shines through and the collar that drops into the '
          'base.', 'Collar wall also sets the plain band above the opening.', '50 mm, 5 mm, 2 mm'],
-        ['Football: tip shape', 'From a smooth oval to pointed.', 'None (shape only).', 'Default 60%'],
+        ['Football: tips', 'From a smooth oval to pointed.', 'None (shape only).', 'Default 60%'],
         ['Moon: mode, crater depth, turn', 'Moon only or Photo + Moon; how deep the craters print; which side faces '
          'front.', 'Crater depth adds thickness detail from NASA\'s height map.', 'Moon only, 40%, 0 degrees'],
-        ['Cube: edge rounding, photo border, even glow', 'Rounded edges; plain margin round each face photo ("Fit '
-         'photos to faces" re-places them); evens out the glow.', 'Even glow thins the dim tops of the walls and '
-         'thickens near the light.', '5 mm, 5 mm, on at 50%'],
+        ['Cube: edge rounding, photo border', 'Rounded edges, and a plain margin round each photo.', 'None.', '5 mm, 5 mm'],
         ['Flat panel: shape and size', 'Rectangle (Match photo, 4x6, 5x7, 8x10 in, or custom), or square, circle or heart '
          '(4, 6, 8 in or custom). Circles and hearts have a small flat on the bottom.', 'None (size only).',
          'Rectangle, matching the photo'],
@@ -426,17 +373,17 @@ def app_guide(path):
          'Flat (0 to 120 degrees)'],
         ['Flat panel: frame, feet', 'Raised frame (on the picture side); feet on the bottom edge to stand without a base.',
          'The frame is the thickest part.', 'Frame on, 6 mm; feet off'],
-        ['Cylinder', 'Small 80 x 120, Medium 100 x 150, Large 120 x 200 mm or custom; how far round the photo goes; a 12 mm '
-         'plain band at the bottom (in the base) and a 3 mm rim at the top.', 'The plain bands are as thick as Thickest.', 'Medium, all the way'],
+        ['Cylinder', 'Small 80 x 120, Medium 100 x 150, Large 120 x 200 mm or custom; a 12 mm '
+         'plain band at the bottom (in the base) and a 3 mm rim at the top.', 'The plain bands are as thick as Thickest.', 'Medium'],
         ['Cylinder: lid', 'No lid, Solid, Diamond lattice, Honeycomb, Snowflake or Round holes; Lid fit (extra room round its '
-         'lip, which drops inside the rim). Export it on the Export tab.', 'None: the lid is not a lithophane.', 'No lid, 0.2 mm'],
+         'lip, which drops inside the rim).', 'None: the lid is not a lithophane.', 'No lid, 0.2 mm'],
         ['Lantern: panels', 'Rectangle (4x6, 5x7, 8x10 in, portrait or landscape, or custom) or square (4, 6, 8 in or '
          'custom); 3 to 6 sides, all the same, flat, picture detail facing out.', 'None (size only).', '4x6 in portrait'],
-        ['Lantern: frame', 'Pillar thickness, base height, slot fit and peg fit (extra room).', 'None: the frame is not a '
+        ['Lantern: frame and fit', 'Pillar thickness, base height, slot fit and peg fit (extra room).', 'None: the frame is not a '
          'lithophane.', '16 mm, 24 mm, 0.4 mm, 0.15 mm'],
         ['Lantern: top', 'Standard roof (crossed beams, capped posts, open lattice), Pagoda roof or Simple lid; top '
          'height and overhang.', 'None.', 'Standard roof, 32 mm, 10 mm'],
-        ['Lantern: Christmas theme', 'Low roof or two-tier roof (a sloped roof with a small square box and cap), ring or star '
+        ['Lantern: Christmas style', 'Low roof or two-tier roof (a sloped roof with a small square box and cap), ring or star '
          'topper, snowflakes and trees or holly and berries (the berries stand up 1 mm); '
          'how far the side frames cover each picture; eaves; preview colours.', 'None, but the frames hide the outer edge '
          'of each picture.', 'Plain; frames 12 mm'],
@@ -445,7 +392,72 @@ def app_guide(path):
     s.append(P('Thinnest and Thickest always stay at least 0.5 mm apart. New projects keep your sizes, thicknesses, '
                'opening and base settings.', SMALL))
 
-    s.append(P('Markings tab', H2))
+    s.append(P('Step 3: Photo', H2))
+    s.append(table([
+        ['Control', 'What it does'],
+        ['Choose photos, Add photos', 'Pick one or several at once, or drop them anywhere on the page. Light and dark are '
+         'adjusted automatically. A ball or cube takes up to 6, a lantern one for each side, a flat panel up to 6 and a '
+         'cylinder up to 4.'],
+        ['Where it goes', 'Ball and cube: the first photo goes on the front, the next on the back, then left, right and top. '
+         'Lantern: one side each. Pick another place from the list next to the photo\'s name; if a photo is already there, '
+         'the two swap.'],
+        ['Several on a panel or cylinder', 'Picked at once, they become a collage on a panel and go side by side round a '
+         'cylinder. Arrange as collage / Arrange round it lays them out again, in list order.'],
+        ['Change, Copy, Hide, Remove', 'Change puts another picture in the same place. Copy adds the same picture once more, in '
+         'the next free place. Hide keeps the photo but leaves it off the lamp. Remove takes it off (you can undo it).'],
+        ['The arrows', 'Where photos overlap, the one higher in the list is in front; its soft edge fades into the one below.'],
+    ], [1.8 * inch, 5.2 * inch]))
+
+    s.append(P('Step 4: Adjust', H2))
+    s.append(P('One photo at a time: with several, pick it from the small pictures at the top, or click it on the lamp.'))
+    s.append(P('Position: where the photo sits and which part of it shows; does not change thickness', H3))
+    s.append(table([
+        ['Setting', 'What it does'],
+        ['Dragging', 'Drag the chosen photo on the 3D lamp. A photo in its own window moves over the lamp; one that fills its '
+         'place (a cube\'s or lantern\'s side, a whole panel, all round a cylinder) slides inside it. Dragging anywhere else '
+         'turns the view.'],
+        ['Place / Side', 'The same list as in the Photo step.'],
+        ['Fit to a side of the cube, Fill the whole panel, Go round the cylinder', 'On: the photo covers its place, cropped to '
+         'its shape. Off: it sits in a window of its own, with a size and a place you choose. Round a cylinder, How far round '
+         'makes a front window of it.'],
+        ['Size, Round the ball, Up / down', 'How wide the photo\'s window is, and where its middle is (0 degrees = front).'],
+        ['Zoom', 'Enlarges or shrinks the picture inside its window (0.5x to 4x).'],
+        ['Picture left / right, Picture up / down', 'Slides the picture inside its window.'],
+        ['Turn', 'Turns the picture inside its window (-180 to 180 degrees).'],
+    ], [2.2 * inch, 4.8 * inch]))
+    s.append(P('Light and dark: these change the grey map, so they change the thickness', H3))
+    s.append(P('The black-and-white picture is the photo\'s <b>grey map</b>: exactly what gets turned into thickness. White = '
+               'thinnest, black = thickest. <b>Hold: original</b> shows the photo as it came. <b>Auto adjust</b> sets the '
+               'sliders for you (logos usually need more contrast than it picks).'))
+    s.append(table([
+        ['Setting', 'What it does to the picture', 'What it does to the walls'],
+        ['Brightness', 'Makes the whole picture lighter (+) or darker (-).', '+ makes every wall thinner. - makes every '
+         'wall thicker.'],
+        ['Contrast', 'Pushes greys away from middle grey, toward black and white.', 'Spreads thicknesses toward both '
+         'ends. Middle grey (1.9 mm by default) stays put. The best slider for logos.'],
+        ['Lift the shadows', 'Moves the middle greys lighter (right) or darker (left). Black and white stay the same.',
+         'Right = thinner mid-tone walls, which brings out detail in shadows.'],
+        ['Sharpen', 'Makes edges crisper by lightening the light side and darkening the dark side of each edge.',
+         'Steeper thickness changes at edges. Too much (above about 1.0) causes light halos around shapes.'],
+        ['Black point', 'Every grey at or darker than this becomes pure black.', 'Raising it makes more of the picture '
+         'print at the Thickest setting. Good for making dark areas solid.'],
+        ['White point', 'Every grey at or lighter than this becomes pure white.', 'Lowering it makes more of the picture '
+         'print at the Thinnest setting. Good for clean bright areas.'],
+        ['Invert (negative)', 'Swaps black and white.', 'Thin becomes thick and thick becomes thin.'],
+    ], [1.15 * inch, 2.75 * inch, 3.1 * inch]))
+    s.append(P('Edges (photos in their own window) and Background (cut-out photos)', H3))
+    s.append(table([
+        ['Setting', 'What it does'],
+        ['Soft edge', 'Width of the fade at the window\'s edge (0 to 40 mm; 8 on a ball).'],
+        ['Window shape', 'Rectangle or oval.'],
+        ['As tall as the photo, Window height', 'The window follows the photo\'s shape, or is a set % of its width.'],
+        ['How it lies on the surface', '<b>Natural</b>: no squeezing, best for a side. <b>Flat</b>: best for the top or a small '
+         'photo. <b>Straight-on</b>: no distortion on a flat face. <b>Wrap</b>: all the way round.'],
+        ['Background', 'For a photo with a transparent background: Blend in, Bright or Dark, plus Edge softness.'],
+    ], [2.2 * inch, 4.8 * inch]))
+
+    s.append(P('Step 5: Extras (all optional)', H2))
+    s.append(P('Lines (balls and football)', H3))
     s.append(table([
         ['Setting', 'What it does', 'Effect on the walls'],
         ['Style', 'Carved (dark lines, smooth outside), Raised (stick out) or Off.',
@@ -461,10 +473,10 @@ def app_guide(path):
     ], [1.55 * inch, 2.75 * inch, 2.7 * inch]))
     s.append(P('Lines always stop 1.5 mm short of text, so text stays readable.', SMALL))
 
-    s.append(P('Text tab', H2))
+    s.append(P('Text', H3))
     s.append(table([
         ['Setting', 'What it does', 'Effect on the walls'],
-        ['+ Add text, the list', 'Several text items; each can be hidden, copied or removed.', ''],
+        ['Add text, the list', 'Several text items; each can be hidden, copied or removed.', ''],
         ['Font', 'Varsity, Bold sans, Script or Serif.', ''],
         ['Style', 'Carved (dark), Bright (glows light) or Raised.',
          'Carved = Thickest + 0.4 mm; Bright = Thinnest; Raised adds height outside.'],
@@ -472,11 +484,20 @@ def app_guide(path):
         ['Bend', 'Curves the text from a smile to an arch.', ''],
         ['Bright outline', 'A thin glowing outline round the letters, for reading over dark photo areas.',
          'Thinnest in a 0.8 mm ring.'],
-        ['Placing', 'Click (or tap) the lamp to move the text there; then Around, Up / down and Rotate. On a panel: '
-         'Left / right, Up / down and Rotate (no Raised style: the front stays smooth).', ''],
+        ['Placing', 'Click (or tap) the lamp to put the text there; then fine-tune it with the sliders and Turn. Panels, lanterns '
+         'and cylinders have no Raised style.', ''],
     ], [1.5 * inch, 3.2 * inch, 2.3 * inch]))
 
-    s.append(P('Base tab', H2))
+    s.append(P('Plain areas', H3))
+    s.append(table([
+        ['Setting', 'What it does', 'Effect on the walls'],
+        ['Brightness', 'How bright the lamp glows where there is no photo (55% to start).', '100% = Thinnest, 0% = Thickest.'],
+        ['Pattern, Pattern size', 'Flat panel, lantern and cylinder: None, Diamond lattice, Honeycomb, Wood grain or Stars and '
+         'snowflakes. It fills what the photos leave plain (on a lantern, every side without a photo; round a cylinder it '
+         'joins up at the back).', 'Lattice lines nearly Thickest; stars and snowflakes Thinnest.'],
+    ], [1.5 * inch, 3.2 * inch, 2.3 * inch]))
+
+    s.append(P('Step 6: Base', H2))
     s.append(table([
         ['Setting', 'What it does'],
         ['Light', '<b>LED puck</b>: enter its diameter and height (59.5 x 8 mm to start). <b>LED strip on a '
@@ -486,39 +507,39 @@ def app_guide(path):
          'some away.'],
         ['Base shape, extra width', 'Matches the lamp (round under balls, square under the cube), or round or square; '
          'extra width all round.'],
-        ['Puck: Tray or Open bottom', '<b>Tray</b> (default): the puck lifts with the lamp. A wall round it (5 mm), '
+        ['Puck: In a tray or Open bottom', '<b>In a tray</b> (default): the puck lifts with the lamp. A wall round it (5 mm), '
          'a hole in the floor at the back 1 mm bigger than the cable\'s plug (plug width and height, 15.5 x 15 mm), and a '
          'channel underneath to a small hole in the side (cable thickness 3 mm, cable hole height 4 mm). Under a '
          'cylinder the base is one piece and the puck drops in from above. Under a ball or the cube the tray is a '
-         '<b>bottom cover</b> that presses into the base (Cover fit, 0.15 mm): export it with its own button. '
+         '<b>bottom cover</b> that presses into the base (Bottom cover fit, 0.15 mm): one more part to print. '
          '<b>Open bottom</b>: the puck goes in from below and stays on the table.'],
         ['Cable notch', 'Open bottom, strip and bulb: width and height of the notch at the back.'],
-        ['Export base STL', 'A separate file, already turned the right way up for printing.'],
+        ['Even glow (cube, cylinder, panel, lantern)', 'Thinner plastic farther from the light, so the lamp glows evenly: on at 50%.'],
         ['Flat panel: base', '<b>Enclosed box</b> (default): the panel slides down through a slot in the top into a closed '
          'box behind a frame; your puck sits in a holder on the back, facing it (puck size, Frame over the picture 6 mm, '
-         'Puck to panel: Auto or set, cable thickness, Back fit 0.15 mm, even glow on/off; Export box STL and Export back '
-         'STL). <b>Light box</b>: an LED strip on a leaning floor behind the slot shines up the panel\'s back '
+         'Puck to panel: Auto or set, cable thickness, Back fit 0.15 mm); the box and its back are two parts. '
+         '<b>Light box</b>: an LED strip on a leaning floor behind the slot shines up the panel\'s back '
          '(set the strip width). <b>Slot stand</b>: just the slot. <b>None</b>: feet, a window or a frame.'],
         ['Flat panel: slot fit', 'Extra room in the slot (default 0.4 mm). The app shows the slot width.'],
-        ['Lantern: light', 'Your puck\'s diameter and height. Tray (default): the same tray as above in the base\'s '
+        ['Lantern: light', 'Your puck\'s diameter and height. In a tray (default): the same tray as above in the base\'s '
          'floor, so the puck lifts with the lantern. Hole in the floor: the puck stands on the table (cable notch width and '
-         'height). Even glow on/off and strength.'],
+         'height).'],
     ], [1.6 * inch, 5.4 * inch]))
 
-    s.append(P('Export tab', H2))
+    s.append(P('Step 7: Export', H2))
     s.append(table([
         ['Setting', 'What it does'],
-        ['Printer bed', 'Your printer\'s build size; the app checks the lamp fits, and says when it only fits diagonally.'],
-        ['Detail: Draft / Standard / Fine', 'Points on the photo side 0.5 / 0.3 / 0.2 mm apart. Standard is best for '
-         'most prints. Detail does not change wall thickness. Each choice shows its file size; a very big file gets a '
-         'warning (sooner on phones and tablets, which have less memory).'],
-        ['Export ball / panel STL', 'The lamp. The cube comes out upside down (top face on the bed); a panel stands '
-         'on its bottom edge. Both are ready to print.'],
-        ['Lantern', 'A button for each panel (Front, Right, Back, Left; Front, Side 2... for other numbers of sides), the pillar (print one per corner), the base and the top, '
-         'each with its own printer-fit check, already turned for printing without supports.'],
-        ['Export all parts as one 3MF', 'Every part in one file: the lamp and its base, or every lantern panel and pillar, '
-         'the base and the top. Each part is named and already turned for printing; press Arrange in your slicer to place them '
-         '(on more plates if needed). Uses the detail chosen above; about a fifth the size of the STLs.'],
+        ['Save all parts (3MF)', 'The orange button: every part in one file (the lamp and its base, or every lantern panel and '
+         'pillar, the base and the top). Each part is named and already turned for printing; press Arrange in your slicer to '
+         'place them (on more plates if needed). About a fifth the size of the STLs.'],
+        ['Picture detail: Draft / Standard / Fine', 'Points on the photo side 0.5 / 0.3 / 0.2 mm apart. Standard is best for '
+         'most prints. Detail does not change wall thickness. Each choice shows how big the file can get; a very big file gets '
+         'a warning (sooner on phones and tablets, which have less memory).'],
+        ['Your printer', 'Your printer\'s build size. The app checks that every part fits, and says when one only fits '
+         'diagonally.'],
+        ['Save STL', 'One part at a time: the lamp, the base, its bottom cover, a cylinder\'s lid, a panel\'s box and back, or each of '
+         'a lantern\'s panels, frame parts and Christmas trim. Every part is already turned for printing, with a line about how '
+         'it prints.'],
     ], [2.2 * inch, 4.8 * inch]))
 
     s.append(P('Getting a clearer picture', H2))
@@ -533,8 +554,8 @@ def app_guide(path):
         '<b>Print settings matter as much as these sliders.</b> See the companion Printer Settings guide.',
     ])
 
-    doc.build(s, onFirstPage=footer('Lithophane Lamp Creator 1.8 - Settings Guide'),
-              onLaterPages=footer('Lithophane Lamp Creator 1.8 - Settings Guide'))
+    doc.build(with_headings_kept(s), onFirstPage=footer('Lithophane Lamp Creator 1.13 - Settings Guide'),
+              onLaterPages=footer('Lithophane Lamp Creator 1.13 - Settings Guide'))
 
 
 # ---------------------------------------------------------------- document 2
@@ -544,7 +565,7 @@ def printer_guide(path):
                             title='Lithophane Lamp - Printer Settings')
     s = []
     s.append(P('Printer Settings for Lithophane Lamps', H1))
-    s.append(P('For Lithophane Lamp Creator 1.8: slicer settings for the lamp and the base, and what each one changes. '
+    s.append(P('For Lithophane Lamp Creator 1.13: slicer settings for the lamp and the base, and what each one changes. '
                'Names match Bambu Studio and OrcaSlicer; other slicers use similar names.', SUB))
 
     s.append(P('Why the slicer matters', H2))
@@ -618,7 +639,7 @@ def printer_guide(path):
                '2 to 3 wall loops, 15 to 20% sparse infill). Use <b>black or another dark, opaque filament</b> so light '
                'only comes out through the lamp, not the base.', BODY))
     s.append(P('The lantern\'s pillars, base and top print the same way. Print the base and one pillar first and push them '
-               'together: if the peg is too tight or too loose, change Peg fit (Shape tab); if a panel won\'t slide down a '
+               'together: if the peg is too tight or too loose, change Peg fit (Specs step); if a panel won\'t slide down a '
                'slot, add Slot fit.', BODY))
 
     s.append(P('Printer and material', H2))
@@ -656,15 +677,15 @@ def printer_guide(path):
         ['Very bright spots or small holes', 'Walls thinner than the nozzle can print',
          'Keep Thinnest at 0.8 mm or more with a 0.4 mm nozzle'],
         ['Whole lamp looks washed out', 'Light too bright for the wall range', 'Raise Thinnest a little, or dim the light'],
-        ['Collar too tight or loose in the base', 'Printer tolerance', 'Base tab: change Collar fit by 0.1 to 0.2 mm'],
+        ['Collar too tight or loose in the base', 'Printer tolerance', 'Base step: change Collar fit by 0.1 to 0.2 mm'],
         ['Light leaks out of the base', 'Light-colored base filament', 'Print the base in dark, opaque filament'],
     ], [1.9 * inch, 2.35 * inch, 2.75 * inch]))
     s.append(Spacer(1, 8))
     s.append(P('Tip: to test settings quickly, export a Small lamp with the picture shrunk to fit. It prints much faster '
                'and shows the same problems.', SMALL))
 
-    doc.build(s, onFirstPage=footer('Lithophane Lamp Creator 1.8 - Printer Settings'),
-              onLaterPages=footer('Lithophane Lamp Creator 1.8 - Printer Settings'))
+    doc.build(with_headings_kept(s), onFirstPage=footer('Lithophane Lamp Creator 1.13 - Printer Settings'),
+              onLaterPages=footer('Lithophane Lamp Creator 1.13 - Printer Settings'))
 
 
 if __name__ == '__main__':

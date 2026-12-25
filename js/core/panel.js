@@ -35,6 +35,7 @@ export function defaultPanelSettings() {
     outline: 'rect',      // 'rect' | 'square' | 'circle' | 'heart'
     size: 'photo',        // rect: 'photo' | '4x6' | '5x7' | '8x10' | 'custom'; others: '4' | '6' | '8' | 'custom'
     longSide: 177.8,      // rect, size 'photo': the longer side (mm); the other follows the photo
+    photoId: null,        // rect, size 'photo': the photo it takes its shape from (the first one added)
     width: 127, height: 177.8, // rect: the size in use (mm), worked out by resolvePanelSize
     side: 152.4,          // square, circle, heart: size across (mm) when size is 'custom'
     curve: 0,             // degrees of bend side to side (0 = flat)
